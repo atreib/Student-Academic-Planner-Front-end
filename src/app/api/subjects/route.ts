@@ -1,74 +1,42 @@
+import { forwardAuth } from "../_lib/forward";
+
 export async function GET(request: Request) {
-  try {
-    const { searchParams } = new URL(request.url);
-    const id_student = searchParams.get("id_student");
+  const { searchParams } = new URL(request.url);
+  const id_student = searchParams.get("id_student");
 
-    console.log(" id_student recebido:", id_student);
-    if (!id_student) {
-      return new Response(
-        JSON.stringify({ message: "id_student é obrigatório" }),
-        {
-          status: 400,
-        },
-      );
-    }
-
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/subjects?id_student=${id_student}`,
+  if (!id_student) {
+    return Response.json(
+      {
+        statusCode: 400,
+        error: "Bad Request",
+        message: "id_student é obrigatório",
+      },
+      { status: 400 },
     );
-
-    const text = await response.text();
-
-    if (!response.ok) {
-      console.error("ERRO GET:", text);
-      throw new Error(text);
-    }
-
-    try {
-      return Response.json(JSON.parse(text));
-    } catch {
-      return new Response(text);
-    }
-  } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Erro desconhecido";
-    return new Response(JSON.stringify({ message }), { status: 500 });
   }
+
+  const upstream = await fetch(
+    `${process.env.NEXT_PUBLIC_API_URL}/subjects?id_student=${encodeURIComponent(id_student)}`,
+    { headers: forwardAuth(request) },
+  );
+
+  return new Response(await upstream.text(), {
+    status: upstream.status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
 
 export async function POST(request: Request) {
-  try {
-    const body = await request.json();
+  const body = await request.text();
 
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/subjects`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify(body),
-      },
-    );
+  const upstream = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/subjects`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...forwardAuth(request) },
+    body,
+  });
 
-    const text = await response.text();
-
-    if (!response.ok) {
-      console.error("ERRO POST:", text);
-      throw new Error(text);
-    }
-
-    try {
-      return Response.json(JSON.parse(text));
-    } catch {
-      return new Response(text);
-    }
-  } catch (error: unknown) {
-    const message =
-      error instanceof Error ? error.message : "Erro desconhecido";
-
-    return new Response(JSON.stringify({ message }), {
-      status: 500,
-    });
-  }
+  return new Response(await upstream.text(), {
+    status: upstream.status,
+    headers: { "Content-Type": "application/json" },
+  });
 }
